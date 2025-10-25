@@ -5,10 +5,12 @@ INCLUDES = -Isrc/common
 SERVER_SRCS = src/server/server_main.cpp \
               src/server/ChatServer.cpp \
               src/server/ClientManager.cpp \
-              src/server/MessageHandler.cpp
+              src/server/MessageHandler.cpp \
+			  src/common/MessageLogger.cpp
 
 CLIENT_SRCS = src/client/client_main.cpp \
-              src/client/ChatClient.cpp
+              src/client/ChatClient.cpp \
+			  src/common/MessageLogger.cpp
 
 SERVER_OBJS = $(SERVER_SRCS:.cpp=.o)
 CLIENT_OBJS = $(CLIENT_SRCS:.cpp=.o)

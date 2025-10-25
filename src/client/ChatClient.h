@@ -32,10 +32,11 @@ public:
 private:
     void inputThread();                                 //处理用户输入
     void receiveThread();                               //接收服务器消息
-    void displayMessage(const ChatMessage& msg);        //显示消息
+    void displayMessage(const ChatMessage& msg);        //显示消息（扩展私聊消息显示）
     bool sendMessage(const ChatMessage& msg);           //发送消息
-    void handleUserInput(const std::string& input);     //处理用户输入
+    void handleUserInput(const std::string& input);     //处理用户输入（新增私聊命令解析）
     void cleanup();                                     //清理资源
+    
     
     int sockfd_;                            //套接字文件描述符
     std::string nickname_;                  //昵称

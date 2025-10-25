@@ -15,7 +15,10 @@ enum MessageType {
     MSG_TEXT,           // 文本消息
     MSG_USER_LIST,      // 用户列表
     MSG_SYSTEM,         // 系统消息
-    MSG_ERROR           // 错误消息
+    MSG_ERROR,           // 错误消息
+    MSG_PRIVATE         // 私聊消息（新增）
+    // 私聊消息格式约定为: "目标昵称:消息内容"
+    // 例如: "user1:Hello, this is private message"
 };
 
 // 消息头 (固定16字节)
@@ -25,6 +28,7 @@ struct MessageHeader {
     uint32_t msg_length;    // 消息体长度
     uint32_t timestamp;     // 时间戳
     uint32_t user_id;       // 用户ID
+    
 };
 #pragma pack(pop)
 

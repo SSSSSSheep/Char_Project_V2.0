@@ -167,6 +167,35 @@ void ChatClient::inputThread() {
 }
 
 void ChatClient::handleUserInput(const std::string& input) {
+        //处理私聊命令
+    if(input.substr(0,4) == "/to "){
+        if(state_ != ClientState::CHATTING){
+            std::cout << "You must be in chatting state to send private messages." << std::endl;
+            return;
+        }
+
+        size_t space_pos = input.find(' ', 4);
+        if(space_pos == std::string::npos){ 
+            std::cout<<"Usage: /to <nickname> <message>"<<std::endl;
+            return;
+        }
+
+        std::string target_nick = input.substr(4, space_pos - 4);
+        std::string message_content = input.substr(space_pos + 1);
+
+        if(target_nick.empty() || message_content.empty()){
+            std::cout<<"Nickname and message cannot be empty"<<std::endl;
+            return;
+        }
+
+        //发送私聊消息，格式： "目标昵称:消息内容"
+        ChatMessage private_msg(MSG_PRIVATE, 0, target_nick + ":" + message_content);
+        if(!sendMessage(private_msg)){
+            std::cerr<<"Failed to send private message."<<std::endl;   
+        }
+        return;
+    }
+
     if (input == "/quit" || input == "/exit") {
         std::cout << "Quitting..." << std::endl;
         
@@ -253,6 +282,9 @@ void ChatClient::displayMessage(const ChatMessage& msg) {
             break;
         case MSG_ERROR:
             std::cout << "[Error] " << msg.body << std::endl;
+            break;
+        case MSG_PRIVATE:
+            std::cout << "[Private] " << msg.body << std::endl;
             break;
         default:
             std::cout << "[Unknown] " << msg.body << std::endl;

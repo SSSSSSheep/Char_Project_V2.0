@@ -3,6 +3,8 @@
 #include <sstream>
 #include <sys/socket.h>  // 添加 send 函数声明
 #include <unistd.h>      // 添加 close 函数声明
+#include "MessageLogger.h"  // 替换为你实际的日志类头文件路径
+#include "Protocol.h"       // 确保包含了 ChatMessage 结构体的定义
 
 bool MessageHandler::handleMessage(int client_fd, const ChatMessage& msg, 
                                   std::shared_ptr<ClientManager> client_mgr) {
@@ -31,6 +33,9 @@ bool MessageHandler::handleMessage(int client_fd, const ChatMessage& msg,
             break;
         case MSG_LOGOUT:
             handleLogout(client_fd, msg, client_mgr);
+            break;
+        case MSG_PRIVATE:
+            handlePrivateMessage(client_fd, msg, client_mgr);  // 处理私聊消息(新增)
             break;
         default:
             std::cout << "Unknown message type: " << msg.header.msg_type << std::endl;
@@ -70,6 +75,11 @@ void MessageHandler::handleLogin(int client_fd, const ChatMessage& msg,
         // 登录失败
         sendSystemMessage(client_fd, "Login failed: nickname already in use.");
     }
+
+    // 记录登录消息日志
+    ChatMessage broadcast_msg(MSG_SYSTEM, user_id, 
+                             "User '" + msg.body + "' logged in.");
+    MessageLogger::getInstance().logMessage(broadcast_msg, "system");
 }
 
 void MessageHandler::handleTextMessage(int client_fd, const ChatMessage& msg,  // 修正拼写
@@ -86,6 +96,8 @@ void MessageHandler::handleTextMessage(int client_fd, const ChatMessage& msg,  /
     
     broadcastMessage(broadcast_msg, client_mgr, client_fd);
     std::cout << "Message from " << client->nickname << ": " << msg.body << std::endl;
+    MessageLogger::getInstance().logMessage(broadcast_msg, client->nickname);
+    
 }
 
 void MessageHandler::handleLogout(int client_fd, const ChatMessage& msg, 
@@ -110,6 +122,11 @@ void MessageHandler::handleLogout(int client_fd, const ChatMessage& msg,
             sendUserList(user.fd, client_mgr);
         }
     }
+
+    // 记录登出消息日志
+    ChatMessage broadcast_msg(MSG_SYSTEM, client ? client->user_id : 0, 
+                                 "User '" + (client ? client->nickname : "unknown") + "' logged out.");
+    MessageLogger::getInstance().logMessage(broadcast_msg,"system");
 }
 
 void MessageHandler::broadcastMessage(const ChatMessage& msg, 
@@ -150,3 +167,53 @@ void MessageHandler::sendSystemMessage(int client_fd, const std::string& content
     auto data = msg.serialize();
     ::send(client_fd, data.data(), data.size(), 0);  // 使用 ::send
 }
+
+void MessageHandler::handlePrivateMessage(int client_fd, const ChatMessage& msg, 
+                                        std::shared_ptr<ClientManager> client_mgr) {
+   auto sender = client_mgr->getClient(client_fd);
+   if(!sender || !sender->is_logged_in) {
+       sendSystemMessage(client_fd, "Please login before sending private messages");
+       return;
+   }
+
+   // 解析私聊消息内容，格式: "目标昵称:消息内容"
+   size_t colon_pos = msg.body.find(':');
+   if(colon_pos == std::string::npos) {
+       sendSystemMessage(client_fd, "Invalid private message format. Use 'nickname:message'");
+       return;
+   }
+   std::string target_nickname = msg.body.substr(0, colon_pos);
+   std::string private_content = msg.body.substr(colon_pos + 1);
+
+   if(target_nickname.empty() || private_content.empty()) {
+       sendSystemMessage(client_fd, "Nickname and message cannot be empty");
+       return;
+   }
+
+   //查找目标用户
+   auto online_users = client_mgr->getOnlineUsers();
+   int target_fd = -1;
+   for(const auto& user : online_users){
+       if(user.nickname == target_nickname){
+           target_fd = user.fd;
+           break;
+       }
+   }
+
+   if(target_fd == -1){
+       sendSystemMessage(client_fd, "User '" + target_nickname + "' not found or offline.");
+       return;
+   }
+
+   //格式化私聊消息并发送给用户目标
+  std::string formatted_msg = "[" + target_nickname + "] " + private_content;
+  ChatMessage private_msg(MSG_PRIVATE, sender->user_id, formatted_msg); 
+  auto data = private_msg.serialize();
+  ::send(target_fd, data.data(), data.size(), 0);  // 使用 ::send
+
+   // 向发送者确认消息已发送
+    sendSystemMessage(client_fd, "Private message sent to '" + target_nickname + "'.");
+
+    // 记录私聊消息日志
+    MessageLogger::getInstance().logMessage(private_msg, sender->nickname, target_nickname);
+} 
